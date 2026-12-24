@@ -1,0 +1,28 @@
+name: Build EXE
+on: workflow_dispatch
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10.2" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Python engine
+        shell: pwsh
+        run: |
+          $d = "resources/windows/python"
+          Invoke-WebRequest https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip -OutFile py.zip
+          Expand-Archive py.zip $d
+          Set-Content "$d/python312._pth" "python312.zip`n.`nLib/site-packages"
+          pip install --target "$d/Lib/site-packages" "yt-dlp[default]"
+          pip install deno imageio-ffmpeg
+          Copy-Item (python -c "import deno;print(deno.find_deno_bin())") "$d/deno.exe"
+          Copy-Item (python -c "import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())") "$d/ffmpeg.exe"
+          Copy-Item engine/*.py $d
+      - run: gradle createDistributable
+      - uses: actions/upload-artifact@v4
+        with: { name: MusicBox, path: build/compose/binaries/main/app }
